@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+<title>TerraPal v3.1 — 모바일 각진 로우폴리 3D 에디션</title>
+<style>
+  :root {
+    --glass: rgba(15, 23, 42, 0.82);
+    --border: rgba(56, 189, 248, 0.55);
+    --border-soft: rgba(255, 255, 255, 0.28);
+    --chamfer: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px);
+    --octa: polygon(28% 0, 72% 0, 100% 28%, 100% 72%, 72% 100%, 28% 100%, 0 72%, 0 28%);
+  }
+  * { box-sizing: border-box; user-select: none; -webkit-tap-highlight-color: transparent; touch-action: none; }
+  html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #0f172a; font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, sans-serif; color: #f8fafc; }
+  #game-canvas { display: block; width: 100vw; height: 100vh; }
+  .hud-top { position: fixed; top: max(10px, env(safe-area-inset-top)); left: max(10px, env(safe-area-inset-left)); display: flex; flex-direction: column; gap: 6px; pointer-events: none; }
+  .glass { background: var(--glass); backdrop-filter: blur(8px); border: 2px solid var(--border); border-radius: 0; padding: 7px 11px; clip-path: var(--chamfer); box-shadow: 3px 3px 0 rgba(2,6,23,0.65); }
+  .hp-track { width: 156px; height: 10px; background: rgba(255,255,255,0.14); border: 1px solid var(--border-soft); border-radius: 0; overflow: hidden; margin-top: 4px; }
+  .hp-fill { height: 100%; background: linear-gradient(90deg, #ef4444, #22c55e); width: 100%; }
+  .res-row { display: flex; gap: 8px; font-size: 12px; font-weight: 700; flex-wrap: wrap; }
+  .hud-right { position: fixed; top: max(10px, env(safe-area-inset-top)); right: max(10px, env(safe-area-inset-right)); display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+  #minimap { border-radius: 0; border: 2px solid var(--border); width: 92px; height: 92px; box-shadow: 3px 3px 0 rgba(2,6,23,0.65); }
+  .top-actions { display: flex; gap: 5px; }
+  .mini-btn { background: var(--glass); color: #fff; border: 2px solid var(--border-soft); border-radius: 0; clip-path: polygon(5px 0, 100% 0, 100% calc(100% - 5px), calc(100% - 5px) 100%, 0 100%, 0 5px); padding: 6px 9px; font-size: 12px; font-weight: 700; }
+  #joy-zone { position: fixed; bottom: max(20px, env(safe-area-inset-bottom)); left: max(18px, env(safe-area-inset-left)); width: 120px; height: 120px; border-radius: 0; clip-path: var(--octa); background: rgba(15,23,42,0.52); border: 2px solid rgba(56,189,248,0.55); display: flex; align-items: center; justify-content: center; }
+  #joy-knob { width: 48px; height: 48px; border-radius: 0; clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); background: rgba(56,189,248,0.88); border: 2px solid #fff; pointer-events: none; }
+  .act-pad { position: fixed; bottom: max(20px, env(safe-area-inset-bottom)); right: max(16px, env(safe-area-inset-right)); display: grid; grid-template-columns: repeat(2, 62px); gap: 10px; }
+  .round-btn { width: 62px; height: 62px; border-radius: 0; clip-path: var(--octa); border: 2px solid var(--border); background: rgba(15,23,42,0.86); color: #fff; font-size: 11px; font-weight: 800; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  #boss-bar-wrap { position: fixed; top: max(10px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); width: 224px; border-color: #f43f5e; opacity: 0; pointer-events: none; transition: opacity .2s; }
+  #boss-bar-wrap.show { opacity: 1; }
+  .boss-track { width: 100%; height: 9px; background: rgba(0,0,0,0.55); border: 1px solid #f43f5e; border-radius: 0; overflow: hidden; margin-top: 3px; }
+  #boss-bar { height: 100%; width: 100%; background: linear-gradient(90deg, #e11d48, #f97316); }
+  #toast { position: fixed; top: 116px; left: 50%; transform: translateX(-50%); background: rgba(15,23,42,0.92); border: 2px solid var(--border); padding: 7px 14px; border-radius: 0; clip-path: var(--chamfer); font-size: 12px; font-weight: 700; opacity: 0; pointer-events: none; transition: opacity .16s; }
+  #toast.show { opacity: 1; }
+  #modal-wrap { position: fixed; inset: 0; background: rgba(2,6,23,0.76); display: none; align-items: center; justify-content: center; z-index: 50; }
+  #modal-wrap.open { display: flex; }
+  .modal-card { width: 92vw; max-height: 82vh; display: flex; flex-direction: column; }
+  .modal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; border-bottom: 2px solid rgba(56,189,248,0.3); padding-bottom: 6px; }
+  #modal-body { overflow-y: auto; display: flex; flex-direction: column; gap: 8px; touch-action: pan-y; }
+  .card-row { display: flex; justify-content: space-between; align-items: center; background: rgba(255,255,255,0.06); border: 1px solid var(--border-soft); padding: 10px 12px; border-radius: 0; }
+  .sub { font-size: 11px; color: #cbd5e1; margin-top: 2px; }
+  .pill-btn { background: #0284c7; color: #fff; border: 2px solid #7dd3fc; border-radius: 0; padding: 7px 12px; font-weight: 700; }
+  .dex-search { width: 100%; padding: 9px; border-radius: 0; border: 2px solid var(--border-soft); background: rgba(0,0,0,0.45); color: #fff; }
+  .dex-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 8px; }
+  .dex-card { background: rgba(255,255,255,0.05); border: 1px solid var(--border-soft); border-radius: 0; padding: 8px; text-align: center; }
+  .dex-card.caught { border-color: #34d399; border-width: 2px; }
+  .dex-emoji { font-size: 22px; }
+  .dex-name { font-size: 13px; font-weight: 800; }
+  .dex-no, .dex-type, .dex-desc { font-size: 10px; color: #cbd5e1; }
+  .badge { font-size: 10px; color: #7dd3fc; font-weight: 700; }
+</style>
+</head>
+<body>
+<canvas id="game-canvas"></canvas>
+
+<div class="hud-top">
+  <div class="glass">
+    <div style="display:flex;justify-content:space-between;font-size:12px">
+      <strong id="lv-text">Lv.1</strong>
+      <span id="time-label">☀️ 낮</span>
+    </div>
+    <div class="hp-track"><div id="hp-bar" class="hp-fill"></div></div>
+    <div style="display:flex;justify-content:space-between;font-size:10px;margin-top:3px">
+      <span id="hp-text">120 / 120</span>
+      <span id="asset-badge" class="badge">v3.1 GLB</span>
+    </div>
+  </div>
+  <div class="glass res-row">
+    <span>🪵<b id="res-wood">6</b></span>
+    <span>🪨<b id="res-stone">4</b></span>
+    <span>🍓<b id="res-berry">3</b></span>
+    <span>🔮<b id="res-spheres">8</b></span>
+    <span>📖<b id="dex-count">0/200</b></span>
+  </div>
+</div>
+
+<div class="hud-right">
+  <canvas id="minimap" width="120" height="120"></canvas>
+  <div class="top-actions">
+    <button id="btn-craft" class="mini-btn">🛠️</button>
+    <button id="btn-build" class="mini-btn">⛺</button>
+    <button id="btn-dex" class="mini-btn">📖</button>
+    <button id="btn-save" class="mini-btn">💾</button>
+    <button id="btn-mute" class="mini-btn">🔊</button>
+  </div>
+</div>
+
+<div id="boss-bar-wrap" class="glass">
+  <div id="boss-name" style="font-size:11px;font-weight:800">👑 알파</div>
+  <div class="boss-track"><div id="boss-bar"></div></div>
+</div>
+
+<div id="joy-zone"><div id="joy-knob"></div></div>
+
+<div class="act-pad">
+  <button id="btn-sphere" class="round-btn">🔮<br/>포획</button>
+  <button id="btn-atk" class="round-btn">⚔️<br/>공격</button>
+  <button id="btn-partner" class="round-btn">🤝<br/>동반</button>
+  <button id="btn-interact" class="round-btn">✋<br/>동작</button>
+</div>
+
+<div id="toast"></div>
+
+<div id="modal-wrap">
+  <div class="glass modal-card">
+    <div class="modal-head">
+      <strong id="modal-title" style="font-size:16px">메뉴</strong>
+      <button id="btn-close-modal" class="mini-btn">닫기</button>
+    </div>
+    <div id="modal-body"></div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+<script type="module">
+  import { startGame } from './engine/main.js';
+  startGame({ edition: 'mobile' });
+</script>
+</body>
+</html>

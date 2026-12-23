@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>TerraPal v3.1 — PC 각진 로우폴리 3D 에디션</title>
+<style>
+  :root {
+    --glass: rgba(15, 23, 42, 0.82);
+    --border: rgba(56, 189, 248, 0.55);
+    --border-soft: rgba(255, 255, 255, 0.24);
+    --accent: #38bdf8;
+    --chamfer: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
+    --chamfer-sm: polygon(6px 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%, 0 6px);
+  }
+  * { box-sizing: border-box; user-select: none; }
+  html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #0f172a; font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, 'Malgun Gothic', sans-serif; color: #f8fafc; }
+  #game-canvas { display: block; width: 100vw; height: 100vh; }
+  .hud-top { position: fixed; top: 14px; left: 14px; display: flex; flex-direction: column; gap: 8px; pointer-events: none; }
+  .glass { background: var(--glass); backdrop-filter: blur(8px); border: 2px solid var(--border); border-radius: 0; padding: 10px 14px; box-shadow: 4px 4px 0 rgba(2,6,23,0.65); clip-path: var(--chamfer); }
+  .hp-track { width: 230px; height: 12px; background: rgba(255,255,255,0.12); border: 1px solid var(--border-soft); border-radius: 0; overflow: hidden; margin-top: 6px; }
+  .hp-fill { height: 100%; background: linear-gradient(90deg, #ef4444, #22c55e); width: 100%; transition: width 0.12s linear; }
+  .res-row { display: flex; gap: 14px; font-size: 13px; font-weight: 700; flex-wrap: wrap; letter-spacing: 0.02em; }
+  .hud-right { position: fixed; top: 14px; right: 14px; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+  #minimap { border-radius: 0; border: 2px solid var(--border); width: 134px; height: 134px; box-shadow: 4px 4px 0 rgba(2,6,23,0.65); }
+  .btn-bar { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); display: flex; gap: 8px; pointer-events: auto; }
+  .hud-btn { background: var(--glass); color: #f8fafc; border: 2px solid var(--border-soft); border-radius: 0; padding: 9px 14px; font-size: 13px; font-weight: 700; cursor: pointer; clip-path: var(--chamfer-sm); box-shadow: 3px 3px 0 rgba(2,6,23,0.65); transition: transform .1s, background .12s, border-color .12s; }
+  .hud-btn:hover { background: rgba(56, 189, 248, 0.28); border-color: var(--accent); transform: translate(-1px, -1px); }
+  #boss-bar-wrap { position: fixed; top: 14px; left: 50%; transform: translateX(-50%); width: 350px; border-color: #f43f5e; opacity: 0; pointer-events: none; transition: opacity .2s ease; }
+  #boss-bar-wrap.show { opacity: 1; }
+  .boss-track { width: 100%; height: 12px; background: rgba(0,0,0,0.6); border: 1px solid #f43f5e; border-radius: 0; overflow: hidden; margin-top: 5px; }
+  #boss-bar { height: 100%; width: 100%; background: linear-gradient(90deg, #e11d48, #f97316); transition: width .12s linear; }
+  #toast { position: fixed; bottom: 72px; left: 50%; transform: translateX(-50%) translateY(8px); background: rgba(15,23,42,0.92); border: 2px solid var(--accent); padding: 9px 18px; border-radius: 0; clip-path: var(--chamfer-sm); font-size: 13px; font-weight: 700; opacity: 0; pointer-events: none; transition: opacity .16s, transform .16s; box-shadow: 3px 3px 0 rgba(2,6,23,0.65); }
+  #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  .badge { font-size: 11px; color: #7dd3fc; font-weight: 700; }
+  #modal-wrap { position: fixed; inset: 0; background: rgba(2,6,23,0.72); display: none; align-items: center; justify-content: center; z-index: 40; }
+  #modal-wrap.open { display: flex; }
+  .modal-card { width: min(760px, 92vw); max-height: 82vh; display: flex; flex-direction: column; }
+  .modal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; border-bottom: 2px solid rgba(56,189,248,0.3); padding-bottom: 8px; }
+  #modal-body { overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
+  .card-row { display: flex; justify-content: space-between; align-items: center; background: rgba(255,255,255,0.06); border: 1px solid var(--border-soft); padding: 12px 14px; border-radius: 0; clip-path: var(--chamfer-sm); }
+  .sub { font-size: 12px; color: #cbd5e1; margin-top: 3px; }
+  .pill-btn { background: #0284c7; color: #fff; border: 2px solid #7dd3fc; border-radius: 0; clip-path: var(--chamfer-sm); padding: 8px 16px; font-weight: 700; cursor: pointer; }
+  .pill-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+  .dex-search { width: 100%; padding: 10px 12px; border-radius: 0; border: 2px solid var(--border-soft); background: rgba(0,0,0,0.45); color: #fff; font-size: 14px; }
+  .dex-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; }
+  .dex-card { background: rgba(255,255,255,0.05); border: 1px solid var(--border-soft); border-radius: 0; clip-path: var(--chamfer-sm); padding: 10px; text-align: center; }
+  .dex-card.caught { border-color: #34d399; border-width: 2px; background: rgba(16,185,129,0.14); }
+  .dex-no { font-size: 11px; color: #94a3b8; font-weight: 700; }
+  .dex-emoji { font-size: 26px; margin: 4px 0; }
+  .dex-name { font-weight: 800; font-size: 14px; }
+  .dex-type { font-size: 11px; margin-top: 2px; font-weight: 700; }
+  .dex-desc { font-size: 11px; color: #cbd5e1; margin-top: 4px; }
+  .hint { font-size: 11px; color: #cbd5e1; font-weight: 600; }
+</style>
+</head>
+<body>
+<canvas id="game-canvas"></canvas>
+
+<div class="hud-top">
+  <div class="glass">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:14px">
+      <strong id="lv-text">Lv.1 · ATK 18</strong>
+      <span id="time-label">☀️ 낮</span>
+    </div>
+    <div class="hp-track"><div id="hp-bar" class="hp-fill"></div></div>
+    <div style="display:flex;justify-content:space-between;margin-top:5px;font-size:12px">
+      <span id="hp-text">120 / 120</span>
+      <span id="asset-badge" class="badge">v3.1 GLB 로딩...</span>
+    </div>
+  </div>
+  <div class="glass res-row">
+    <span>🪵 <b id="res-wood">6</b></span>
+    <span>🪨 <b id="res-stone">4</b></span>
+    <span>🍓 <b id="res-berry">3</b></span>
+    <span>🔮 <b id="res-spheres">8</b></span>
+    <span>📖 <b id="dex-count">0/200</b></span>
+  </div>
+</div>
+
+<div class="hud-right">
+  <canvas id="minimap" width="160" height="160"></canvas>
+  <div class="glass hint">WASD 이동 · Shift 질주 · 좌클릭/J 공격 · 우드래그 회전 · Q 포획 · E 동작</div>
+</div>
+
+<div id="boss-bar-wrap" class="glass">
+  <div id="boss-name" style="font-weight:800;font-size:13px">👑 알파 보스</div>
+  <div class="boss-track"><div id="boss-bar"></div></div>
+</div>
+
+<div class="btn-bar">
+  <button id="btn-craft" class="hud-btn">🛠️ 제작 (C)</button>
+  <button id="btn-build" class="hud-btn">⛺ 건축 (B)</button>
+  <button id="btn-dex" class="hud-btn">📖 도감 (K)</button>
+  <button id="btn-partner" class="hud-btn">🤝 동반자 (F)</button>
+  <button id="btn-save" class="hud-btn">💾 저장</button>
+  <button id="btn-mute" class="hud-btn">🔊 소리</button>
+</div>
+
+<div id="toast"></div>
+
+<div id="modal-wrap">
+  <div class="glass modal-card">
+    <div class="modal-head">
+      <strong id="modal-title" style="font-size:18px">메뉴</strong>
+      <button id="btn-close-modal" class="hud-btn">닫기</button>
+    </div>
+    <div id="modal-body"></div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+<script type="module">
+  import { startGame } from './engine/main.js';
+  startGame({ edition: 'pc' });
+</script>
+</body>
+</html>
